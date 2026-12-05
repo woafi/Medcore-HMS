@@ -6,7 +6,6 @@ import { getCurrentUser } from "@/lib/auth";
 import { getRoleHome } from "@/lib/getRoleHome";
 
 type Gender = "MALE" | "FEMALE" | "OTHER";
-type BloodGroup = string | null;
 
 type PageProps = {
   params: Promise<{ patientId: string }>;
@@ -103,12 +102,8 @@ export default async function PatientMyProfilePage({
     redirect("/login");
   }
 
-  // Patients can only see their own profile, other roles are sent to their home
-  if (
-    currentUser.role !== "PATIENT" ||
-    (patientId !== currentUser.id &&
-      patientId !== currentUser.userid)
-  ) {
+  // Only patients can access /patient/* routes
+  if (currentUser.role !== "PATIENT") {
     redirect(getRoleHome(currentUser));
   }
 
@@ -120,6 +115,14 @@ export default async function PatientMyProfilePage({
 
   if (!patient) {
     notFound();
+  }
+
+  // Patients can only see their own profile
+  if (
+    patient.userId !== currentUser.id &&
+    patient.userId !== currentUser.userid
+  ) {
+    redirect(getRoleHome(currentUser));
   }
 
   const age = calculateAge(patient.dateOfBirth, patient.age);
@@ -158,7 +161,7 @@ export default async function PatientMyProfilePage({
               </p>
             </div>
             <Link
-              href={`/patient/${patient.id}/dashboard`}
+              href={`/patient/${patient.userId}/dashboard`}
               className="ml-auto flex items-center gap-2 px-4 h-10 text-sm font-bold text-blue-700 border border-blue-200 hover:bg-blue-50 dark:text-blue-400 dark:border-blue-900/50 dark:hover:bg-blue-950/40 rounded-lg transition-colors"
             >
               Dashboard

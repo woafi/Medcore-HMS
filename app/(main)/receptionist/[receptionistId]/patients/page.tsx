@@ -8,7 +8,7 @@ import { serializePatientForEditForm } from "@/lib/patientFormHelpers";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 
 const ITEMS_PER_PAGE = 8;
 
@@ -164,51 +164,52 @@ function PatientListContent() {
   const [safePage, setSafePage] = useState(currentPage);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
-  const cancelledRef = useRef(false);
+  const [refreshNonce, setRefreshNonce] = useState(0);
 
-  async function fetchPatients() {
+  const refreshPatients = useCallback(() => {
     setIsLoading(true);
     setError("");
-
-    try {
-      const res = await fetch(`/api/patients?page=${currentPage}`);
-      if (!res.ok) {
-        throw new Error(
-          res.status === 401
-            ? "Unauthorized. Please log in again."
-            : "Failed to load patients."
-        );
-      }
-      const data: ApiResponse = await res.json();
-
-      if (!cancelledRef.current) {
-        setPatients(data.patients);
-        setTotalPatients(data.total);
-        setSafePage(data.currentPage);
-      }
-    } catch (err) {
-      if (!cancelledRef.current) {
-        setError(
-          err instanceof Error ? err.message : "An unexpected error occurred."
-        );
-        setPatients([]);
-        setTotalPatients(0);
-      }
-    } finally {
-      if (!cancelledRef.current) {
-        setIsLoading(false);
-      }
-    }
-  }
+    setRefreshNonce((prev) => prev + 1);
+  }, []);
 
   useEffect(() => {
-    cancelledRef.current = false;
-    fetchPatients();
+    let cancelled = false;
+
+    fetch(`/api/patients?page=${currentPage}`)
+      .then(async (res) => {
+        if (!res.ok) {
+          throw new Error(
+            res.status === 401
+              ? "Unauthorized. Please log in again."
+              : "Failed to load patients."
+          );
+        }
+        return (await res.json()) as ApiResponse;
+      })
+      .then((data) => {
+        if (!cancelled) {
+          setPatients(data.patients);
+          setTotalPatients(data.total);
+          setSafePage(data.currentPage);
+          setError("");
+          setIsLoading(false);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setError(
+            err instanceof Error ? err.message : "An unexpected error occurred."
+          );
+          setPatients([]);
+          setTotalPatients(0);
+          setIsLoading(false);
+        }
+      });
 
     return () => {
-      cancelledRef.current = true;
+      cancelled = true;
     };
-  }, [currentPage]);
+  }, [currentPage, refreshNonce]);
 
   if (error) {
     return (
@@ -220,7 +221,7 @@ function PatientListContent() {
             </h2>
             <p className="mt-2 text-sm text-red-500 dark:text-red-400">{error}</p>
             <button
-              onClick={fetchPatients}
+              onClick={refreshPatients}
               className="mt-4 cursor-pointer rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700"
             >
               Try again
@@ -244,7 +245,7 @@ function PatientListContent() {
               name, ID, or contact details to access full clinical history.
             </p>
           </div>
-          <AddNewPatientModal />
+          <AddNewPatientModal onSuccess={refreshPatients} />
         </div>
 
         <div className="bg-foreground p-4 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 mb-6 flex flex-wrap items-center gap-4">
@@ -371,6 +372,7 @@ function PatientListContent() {
                           <div className="flex justify-end gap-2">
                             <EditPatientTrigger
                               patient={serializePatientForEditForm(patient)}
+                              onSuccess={refreshPatients}
                             />
                             <Link
                               href={profileHref}

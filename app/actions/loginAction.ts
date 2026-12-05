@@ -91,15 +91,6 @@ export async function loginAction(
         });
 
         redirectUrl = getRoleHome(user);
-        if (user.role === "PATIENT") {
-            const patientRecord = await prisma.patient.findFirst({
-                where: { userId: user.id },
-                select: { id: true },
-            });
-            if (patientRecord) {
-                redirectUrl = `/patient/${patientRecord.id}/profile`;
-            }
-        }
 
     } catch (error) {
         console.log(error);
@@ -174,16 +165,7 @@ export async function demoLoginAction(role: string): Promise<DemoLoginResult> {
             data: { lastLoginAt: new Date() },
         });
 
-        let redirectUrl = getRoleHome(user);
-        if (user.role === "PATIENT") {
-            const patientRecord = await prisma.patient.findFirst({
-                where: { userId: user.id },
-                select: { id: true },
-            });
-            if (patientRecord) {
-                redirectUrl = `/patient/${patientRecord.id}/profile`;
-            }
-        }
+        const redirectUrl = getRoleHome(user);
         redirect(redirectUrl);
 
     } catch (error: unknown) {

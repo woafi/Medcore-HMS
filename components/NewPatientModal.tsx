@@ -14,94 +14,24 @@ import {
 } from "lucide-react";
 import { patientFormsubmissionAction } from "@/app/actions/patientFormsubmissionAction";
 import PatientImageUpload from "@/components/PatientImageUpload";
+import {
+  bloodGroups,
+  Field,
+  inputClassName,
+  SectionTitle,
+} from "@/components/patient/PatientFormUI";
+import {
+  emptyPatientFieldErrors,
+  emptyPatientFormValues,
+  type PatientFormState,
+} from "@/lib/patientFormHelpers";
 
-const initialState = {
+const initialState: PatientFormState = {
   success: false,
   message: "",
-  fieldErrors: {
-    fullname: "",
-    gender: "",
-    dateOfBirth: "",
-    phone: "",
-    email: "",
-    address: "",
-    emergencyName: "",
-    relationship: "",
-    emergencyPhone: "",
-    bloodGroup: "",
-    age: "",
-    allergies: "",
-    profileImage: "",
-  },
-  values: {
-    fullname: "",
-    gender: "",
-    dateOfBirth: "",
-    phone: "",
-    email: "",
-    address: "",
-    emergencyName: "",
-    relationship: "",
-    emergencyPhone: "",
-    bloodGroup: "O_Positive",
-    age: "",
-    allergies: "",
-    profileImage: "",
-  },
+  fieldErrors: { ...emptyPatientFieldErrors },
+  values: { ...emptyPatientFormValues },
 };
-
-const bloodGroups = [
-  ["O_Positive", "O+"],
-  ["O_Negative", "O-"],
-  ["A_Positive", "A+"],
-  ["A_Negative", "A-"],
-  ["B_Positive", "B+"],
-  ["B_Negative", "B-"],
-  ["AB_Positive", "AB+"],
-  ["AB_Negative", "AB-"],
-];
-
-const inputClassName =
-  "w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-100 dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:placeholder:text-gray-500 dark:focus:border-blue-400 dark:focus:bg-gray-900 dark:focus:ring-blue-900/40";
-
-function Field({ label, error, children }: {
-  label: string;
-  error?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-        {label}
-      </label>
-      {children}
-      {error ? <p className="text-xs font-medium text-red-500">{error}</p> : null}
-    </div>
-  );
-}
-
-function SectionTitle({ icon: Icon, title, tone = "blue" }: {
-  icon: React.ElementType;
-  title: string;
-  tone?: "blue" | "amber" | "red";
-}) {
-  const tones: Record<string, string> = {
-    blue: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
-    amber: "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300",
-    red: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300",
-  };
-
-  return (
-    <div className="mb-5 flex items-center gap-3">
-      <div className={`flex h-9 w-9 items-center justify-center rounded-xl ${tones[tone]}`}>
-        <Icon className="h-4 w-4" />
-      </div>
-      <h3 className="text-sm font-black uppercase tracking-widest text-gray-700 dark:text-gray-200">
-        {title}
-      </h3>
-    </div>
-  );
-}
 
 function SubmitButton({ pending, success }: { pending: boolean; success: boolean }) {
   return (
@@ -120,7 +50,13 @@ function SubmitButton({ pending, success }: { pending: boolean; success: boolean
   );
 }
 
-export default function AddPatientModal({ onClose }: { onClose: () => void }) {
+export default function AddPatientModal({
+  onClose,
+  onSuccess,
+}: {
+  onClose: () => void;
+  onSuccess?: () => void;
+}) {
   const params = useParams();
   const router = useRouter();
   const receptionistId = Array.isArray(params?.receptionistId)
@@ -137,20 +73,21 @@ export default function AddPatientModal({ onClose }: { onClose: () => void }) {
       (e.key === "Enter" || e.key === "NumpadEnter")
     ) {
       e.preventDefault();
-      e.currentTarget.form.requestSubmit();
+      e.currentTarget.requestSubmit();
     }
   };
 
   useEffect(() => {
-    if(!state.success) return undefined;
+    if (!state.success) return undefined;
 
+    onSuccess?.();
     router.refresh();
     const timeout = window.setTimeout(() => {
-      onClose?.();
-    }, 80);
+      onClose();
+    }, 300);
 
     return () => window.clearTimeout(timeout);
-  }, [onClose, router, state.success]);
+  }, [onClose, onSuccess, router, state.success]);
 
   return (
     <>
@@ -179,7 +116,7 @@ export default function AddPatientModal({ onClose }: { onClose: () => void }) {
                   Register New Patient
                 </h2>
                 <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                  Patient ID will be generated after registration.
+                  Patient ID and portal account will be created automatically upon registration.
                 </p>
               </div>
             </div>
@@ -222,42 +159,42 @@ export default function AddPatientModal({ onClose }: { onClose: () => void }) {
 
                 <div className="grid flex-1 grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="sm:col-span-2">
-                  <Field label="Full Name" error={state.fieldErrors.fullname}>
-                    <input
-                      name="fullname"
-                      type="text"
+                    <Field label="Full Name" error={state.fieldErrors.fullname}>
+                      <input
+                        name="fullname"
+                        type="text"
+                        className={inputClassName}
+                        placeholder="e.g. Amina Rahman"
+                        defaultValue={state.values.fullname}
+                        disabled={pending || state.success}
+                        required
+                      />
+                    </Field>
+                  </div>
+                  <Field label="Gender" error={state.fieldErrors.gender}>
+                    <select
+                      name="gender"
                       className={inputClassName}
-                      placeholder="e.g. Amina Rahman"
-                      defaultValue={state.values.fullname}
+                      defaultValue={state.values.gender}
                       disabled={pending || state.success}
                       required
+                    >
+                      <option value="">Select</option>
+                      <option value="Male">Male</option>
+                      <option value="Female">Female</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </Field>
+                  <Field label="Date of Birth" error={state.fieldErrors.dateOfBirth}>
+                    <input
+                      name="dateOfBirth"
+                      type="date"
+                      className={inputClassName}
+                      defaultValue={state.values.dateOfBirth}
+                      disabled={pending || state.success}
                     />
                   </Field>
                 </div>
-                <Field label="Gender" error={state.fieldErrors.gender}>
-                  <select
-                    name="gender"
-                    className={inputClassName}
-                    defaultValue={state.values.gender}
-                    disabled={pending || state.success}
-                    required
-                  >
-                    <option value="">Select</option>
-                    <option value="Male">Male</option>
-                    <option value="Female">Female</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </Field>
-                <Field label="Date of Birth" error={state.fieldErrors.dateOfBirth}>
-                  <input
-                    name="dateOfBirth"
-                    type="date"
-                    className={inputClassName}
-                    defaultValue={state.values.dateOfBirth}
-                    disabled={pending || state.success}
-                  />
-                </Field>
-              </div>
               </div>
             </section>
 
@@ -269,7 +206,7 @@ export default function AddPatientModal({ onClose }: { onClose: () => void }) {
                     name="phone"
                     type="tel"
                     className={inputClassName}
-                    placeholder="01XXX-XXXXXX"
+                    placeholder="01XXXXXXXXX"
                     defaultValue={state.values.phone}
                     disabled={pending || state.success}
                     required

@@ -1,178 +1,272 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
 // prisma/patients-seed.js
 
 const { PrismaClient, Role, Gender, BloodGroup } = require("@prisma/client");
 const bcrypt = require("bcryptjs");
 
-const prisma = new PrismaClient();
-
-// =========================
-// HELPERS
-// =========================
-
-function randomItem(arr) {
-  return arr[Math.floor(Math.random() * arr.length)];
-}
-
-function randomBool() {
-  return Math.random() > 0.5;
-}
-
-function randomDate(start, end) {
-  return new Date(start.getTime() + Math.random() * (end.getTime() - start.getTime()));
+if (!process.env.PATIENT_PASSWORD || !process.env.DATABASE_URL) {
+  try {
+    process.loadEnvFile?.(".env");
+  } catch {
+    // Ignore when .env is absent or already loaded by Prisma/Node
+  }
 }
 
 // =========================
 // CONSTANTS
 // =========================
 
-const patientNames = [
-  "Rahim",
-  "Karim",
-  "Sakib",
-  "Tamim",
-  "Ayesha",
-  "Fatema",
-  "Nusrat",
-  "Mim",
-  "Hasan",
-  "Jannat",
-  "Rafi",
-  "Tanvir",
-  "Nabila",
-  "Arif",
-  "Shuvo",
-  "Farhan",
-  "Anika",
-  "Mehedi",
-  "Sadia",
-  "Rifat",
+const patientProfiles = [
+  {
+    fullname: "Rahim",
+    age: 34,
+    gender: Gender.MALE,
+    address: "Dhaka, Bangladesh",
+    bloodGroup: BloodGroup.O_Positive,
+    allergies: "Dust Allergy",
+    emergencyName: "Karim",
+    emergencyPhone: "01711111111",
+    relationship: "Brother",
+  },
+  {
+    fullname: "Karim",
+    age: 41,
+    gender: Gender.MALE,
+    address: "Chattogram, Bangladesh",
+    bloodGroup: BloodGroup.A_Positive,
+    allergies: null,
+    emergencyName: "Rahim",
+    emergencyPhone: "01822222222",
+    relationship: "Brother",
+  },
+  {
+    fullname: "Sakib",
+    age: 29,
+    gender: Gender.MALE,
+    address: "Sylhet, Bangladesh",
+    bloodGroup: BloodGroup.B_Positive,
+    allergies: "Pollen Allergy",
+    emergencyName: "Hasan",
+    emergencyPhone: "01933333333",
+    relationship: "Father",
+  },
+  {
+    fullname: "Tamim",
+    age: 52,
+    gender: Gender.MALE,
+    address: "Khulna, Bangladesh",
+    bloodGroup: BloodGroup.AB_Positive,
+    allergies: null,
+    emergencyName: "Nabila",
+    emergencyPhone: "01711111111",
+    relationship: "Spouse",
+  },
+  {
+    fullname: "Ayesha",
+    age: 26,
+    gender: Gender.FEMALE,
+    address: "Rajshahi, Bangladesh",
+    bloodGroup: BloodGroup.O_Negative,
+    allergies: "Penicillin Allergy",
+    emergencyName: "Fatema",
+    emergencyPhone: "01822222222",
+    relationship: "Sister",
+  },
+  {
+    fullname: "Fatema",
+    age: 38,
+    gender: Gender.FEMALE,
+    address: "Dhaka, Bangladesh",
+    bloodGroup: BloodGroup.A_Negative,
+    allergies: null,
+    emergencyName: "Ayesha",
+    emergencyPhone: "01933333333",
+    relationship: "Sister",
+  },
+  {
+    fullname: "Nusrat",
+    age: 31,
+    gender: Gender.FEMALE,
+    address: "Chattogram, Bangladesh",
+    bloodGroup: BloodGroup.B_Negative,
+    allergies: "Food Allergy",
+    emergencyName: "Tanvir",
+    emergencyPhone: "01711111111",
+    relationship: "Spouse",
+  },
+  {
+    fullname: "Mim",
+    age: 23,
+    gender: Gender.FEMALE,
+    address: "Sylhet, Bangladesh",
+    bloodGroup: BloodGroup.O_Positive,
+    allergies: null,
+    emergencyName: "Jannat",
+    emergencyPhone: "01822222222",
+    relationship: "Mother",
+  },
+  {
+    fullname: "Hasan",
+    age: 45,
+    gender: Gender.MALE,
+    address: "Khulna, Bangladesh",
+    bloodGroup: BloodGroup.AB_Negative,
+    allergies: "Dust Allergy",
+    emergencyName: "Rafi",
+    emergencyPhone: "01933333333",
+    relationship: "Son",
+  },
+  {
+    fullname: "Jannat",
+    age: 36,
+    gender: Gender.FEMALE,
+    address: "Rajshahi, Bangladesh",
+    bloodGroup: BloodGroup.A_Positive,
+    allergies: null,
+    emergencyName: "Mim",
+    emergencyPhone: "01711111111",
+    relationship: "Daughter",
+  },
 ];
 
-const addresses = [
-  "Dhaka, Bangladesh",
-  "Chattogram, Bangladesh",
-  "Sylhet, Bangladesh",
-  "Khulna, Bangladesh",
-  "Rajshahi, Bangladesh",
-];
-
-const allergies = [
-  "Dust Allergy",
-  "Pollen Allergy",
-  "Penicillin Allergy",
-  "Food Allergy",
-];
-
-const relationships = [
-  "Brother",
-  "Sister",
-  "Father",
-  "Mother",
-  "Spouse",
-  "Son",
-  "Daughter",
-];
-
-const emergencyPhones = [
-  "01711111111",
-  "01822222222",
-  "01933333333",
-];
-
-const bloodGroups = Object.values(BloodGroup);
+function deterministicDateOfBirth(age, index) {
+  const year = new Date().getFullYear() - age;
+  const month = index % 12;
+  const day = (index * 2 + 5) % 28 + 1;
+  return new Date(Date.UTC(year, month, day));
+}
 
 // =========================
-// MAIN SEED
+// IDEMPOTENT PATIENT SEEDER
 // =========================
 
-async function main() {
+async function seedPatients(prismaClient) {
   console.log("🧑 Seeding patients...");
 
-  // =========================
-  // PASSWORD
-  // =========================
-
-  const PATIENT_PASSWORD = process.env.PATIENT_PASSWORD;
+  const PATIENT_PASSWORD = process.env.PATIENT_PASSWORD?.trim();
 
   if (!PATIENT_PASSWORD) {
     throw new Error("PATIENT_PASSWORD is not defined in the .env file");
   }
 
-  // =========================
-  // CLEAN PATIENT DATA
-  // =========================
+  const hashedPatientPassword = await bcrypt.hash(PATIENT_PASSWORD, 12);
 
-  const existingPatients = await prisma.patient.findMany({
-    select: { id: true },
-  });
+  for (let i = 0; i < patientProfiles.length; i++) {
+    const profile = patientProfiles[i];
+    const patientId = `PAT-${String(i + 1).padStart(3, "0")}`;
+    // Index 0 produces "01600543210", matching DEMO_PATIENT_PHONE in .env
+    const phone = `016${String(i).padStart(2, "0")}54321${i}`;
+    const email = `patient${i + 1}@hms.com`;
+    const dateOfBirth = deterministicDateOfBirth(profile.age, i);
 
-  await prisma.appointment.deleteMany({
-    where: {
-      patientId: {
-        in: existingPatients.map((p) => p.id),
-      },
-    },
-  });
+    const patientData = {
+      patientId,
+      fullname: profile.fullname,
+      dateOfBirth,
+      age: profile.age,
+      gender: profile.gender,
+      phone,
+      email,
+      address: profile.address,
+      bloodGroup: profile.bloodGroup,
+      allergies: profile.allergies,
+      emergencyName: profile.emergencyName,
+      emergencyPhone: profile.emergencyPhone,
+      relationship: profile.relationship,
+      isActive: true,
+    };
 
-  await prisma.patient.deleteMany();
+    await prismaClient.$transaction(async (tx) => {
+      const existingPatient = await tx.patient.findFirst({
+        where: {
+          OR: [{ patientId }, { phone }],
+        },
+        select: {
+          id: true,
+          userId: true,
+        },
+      });
 
-  // =========================
-  // PATIENTS
-  // =========================
+      if (existingPatient) {
+        await tx.user.update({
+          where: { id: existingPatient.userId },
+          data: {
+            email,
+            phone,
+            password: hashedPatientPassword,
+            role: Role.PATIENT,
+          },
+        });
 
-  const patientPassword = await bcrypt.hash(PATIENT_PASSWORD, 10);
+        await tx.patient.update({
+          where: { id: existingPatient.id },
+          data: patientData,
+        });
+        return;
+      }
 
-  const availableNames = [...patientNames];
+      const existingUser = await tx.user.findFirst({
+        where: {
+          OR: [{ phone }, { email }],
+        },
+        select: { id: true },
+      });
 
-  for (let i = 0; i < 10; i++) {
-    const name = availableNames.splice(
-      Math.floor(Math.random() * availableNames.length),
-      1
-    )[0];
+      if (existingUser) {
+        await tx.user.update({
+          where: { id: existingUser.id },
+          data: {
+            email,
+            phone,
+            password: hashedPatientPassword,
+            role: Role.PATIENT,
+          },
+        });
 
-    const age = Math.floor(Math.random() * 60) + 18;
+        await tx.patient.upsert({
+          where: { userId: existingUser.id },
+          update: patientData,
+          create: {
+            ...patientData,
+            userId: existingUser.id,
+          },
+        });
+        return;
+      }
 
-    const user = await prisma.user.create({
-      data: {
-        email: `patient${i + 1}@hms.com`,
-        password: patientPassword,
-        phone: `016${String(i).padStart(2, "0")}54321${i}`,
-        role: Role.PATIENT,
-      },
-    });
-
-    await prisma.patient.create({
-      data: {
-        patientId: `PAT-${String(i + 1).padStart(3, "0")}`,
-        fullname: name,
-        dateOfBirth: randomDate(
-          new Date(new Date().getFullYear() - age - 1),
-          new Date(new Date().getFullYear() - age)
-        ),
-        age,
-        gender: randomBool() ? Gender.MALE : Gender.FEMALE,
-        phone: `016300000${String(i).padStart(2, "0")}`,
-        email: `patient${i + 1}@mail.com`,
-        address: randomItem(addresses),
-        bloodGroup: randomItem(bloodGroups),
-        allergies: randomBool() ? randomItem(allergies) : null,
-        emergencyName: randomItem(patientNames),
-        emergencyPhone: randomItem(emergencyPhones),
-        relationship: randomItem(relationships),
-        isActive: true,
-        userId: user.id,
-      },
+      await tx.patient.create({
+        data: {
+          ...patientData,
+          user: {
+            create: {
+              email,
+              password: hashedPatientPassword,
+              phone,
+              role: Role.PATIENT,
+            },
+          },
+        },
+      });
     });
   }
 
   console.log("✅ Patients seeded successfully!");
 }
 
-main()
-  .catch((e) => {
+async function main() {
+  const prisma = new PrismaClient();
+  try {
+    await seedPatients(prisma);
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+if (require.main === module) {
+  main().catch((e) => {
     console.error(e);
     process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
   });
+}
+
+module.exports = { seedPatients };

@@ -1,17 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Stethoscope, Clock, CheckCircle2, CalendarDays, DoorOpen } from "lucide-react";
 import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { getRoleHome } from "@/lib/getRoleHome";
 
 type Gender = "MALE" | "FEMALE" | "OTHER";
-type BloodGroup = string | null;
-type AppointmentStatus = "SCHEDULED" | "WAITING" | "IN_PROGRESS" | "CHECKED_IN";
-
-type PageProps = {
-  params: Promise<{ patientId: string }>;
-};
 
 function formatGender(gender: Gender | null | undefined): string {
   const labels: Record<string, string> = { MALE: "Male", FEMALE: "Female", OTHER: "Other" };
@@ -156,6 +151,13 @@ export default async function PatientProfilePage({
 
   // Resolve the appointments page of the logged-in user
   const currentUser = await getCurrentUser();
+  if (
+    currentUser?.role === "PATIENT" &&
+    patient.userId !== currentUser.id &&
+    patient.userId !== currentUser.userid
+  ) {
+    redirect(getRoleHome(currentUser));
+  }
   const appointmentsHref =
     currentUser?.role === "DOCTOR"
       ? `/doctor/${currentUser.id}/appointments`

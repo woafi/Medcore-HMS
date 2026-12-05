@@ -48,7 +48,15 @@ function EditSubmitButton({ pending, success }: { pending: boolean; success: boo
 // Edit patient modal — form body mirrors Register New Patient layout
 // ---------------------------------------------------------------------------
 
-export default function EditPatientModal({ patient, onClose }: { patient: SerializedPatientForEdit; onClose: () => void }) {
+export default function EditPatientModal({
+  patient,
+  onClose,
+  onSuccess,
+}: {
+  patient: SerializedPatientForEdit;
+  onClose: () => void;
+  onSuccess?: () => void;
+}) {
   const params = useParams();
   const router = useRouter();
   const receptionistId = Array.isArray(params?.receptionistId)
@@ -66,7 +74,7 @@ export default function EditPatientModal({ patient, onClose }: { patient: Serial
       (e.key === "Enter" || e.key === "NumpadEnter")
     ) {
       e.preventDefault();
-      e.currentTarget.form.requestSubmit();
+      e.currentTarget.requestSubmit();
     }
   };
 
@@ -74,13 +82,14 @@ export default function EditPatientModal({ patient, onClose }: { patient: Serial
   useEffect(() => {
     if (!state.success) return undefined;
 
+    onSuccess?.();
     router.refresh();
     const timeout = window.setTimeout(() => {
-      onClose?.();
-    }, 1000);
+      onClose();
+    }, 600);
 
     return () => window.clearTimeout(timeout);
-  }, [state.success]);
+  }, [onClose, onSuccess, router, state.success]);
 
   return (
     <>

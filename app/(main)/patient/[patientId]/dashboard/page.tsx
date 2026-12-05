@@ -87,12 +87,8 @@ export default async function PatientDashboardPage({
     redirect("/login");
   }
 
-  // Patients can only see their own dashboard, other roles are sent to their home
-  if (
-    currentUser.role !== "PATIENT" ||
-    (patientId !== currentUser.id &&
-      patientId !== currentUser.userid)
-  ) {
+  // Only patients can access /patient/* routes
+  if (currentUser.role !== "PATIENT") {
     redirect(getRoleHome(currentUser));
   }
 
@@ -119,6 +115,14 @@ export default async function PatientDashboardPage({
 
   if (!patient) {
     notFound();
+  }
+
+  // Patients can only see their own dashboard
+  if (
+    patient.userId !== currentUser.id &&
+    patient.userId !== currentUser.userid
+  ) {
+    redirect(getRoleHome(currentUser));
   }
 
   const now = new Date();
@@ -179,7 +183,7 @@ export default async function PatientDashboardPage({
               </p>
             </div>
             <Link
-              href={`/patient/${patient.id}/profile`}
+              href={`/patient/${patient.userId}/profile`}
               className="ml-auto flex items-center gap-2 px-4 h-10 text-sm font-bold text-blue-700 border border-blue-200 hover:bg-blue-50 dark:text-blue-400 dark:border-blue-900/50 dark:hover:bg-blue-950/40 rounded-lg transition-colors"
             >
               My Profile

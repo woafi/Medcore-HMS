@@ -1,7 +1,17 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
 // prisma/seed.js
 
 const { PrismaClient, Role, Gender, Day, Status, Shift } = require("@prisma/client");
 const bcrypt = require("bcryptjs");
+const { seedPatients } = require("./patients-seed");
+
+if (!process.env.PATIENT_PASSWORD || !process.env.DATABASE_URL) {
+  try {
+    process.loadEnvFile?.(".env");
+  } catch {
+    // Ignore when .env is absent or already loaded by Prisma/Node
+  }
+}
 
 const prisma = new PrismaClient();
 
@@ -121,6 +131,7 @@ async function main() {
   await prisma.availability.deleteMany();
   await prisma.doctor.deleteMany();
   await prisma.receptionist.deleteMany();
+  await prisma.patient.deleteMany();
   await prisma.user.deleteMany();
 
   // =========================
@@ -241,6 +252,12 @@ async function main() {
       },
     });
   }
+
+  // =========================
+  // PATIENTS + PATIENT USERS
+  // =========================
+
+  await seedPatients(prisma);
 
   console.log("✅ Database seeded successfully!");
 }

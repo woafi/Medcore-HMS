@@ -8,7 +8,13 @@ import EditPatientModal from "@/components/patient/EditPatientModal";
 // Row action — opens the edit-patient modal for a single patient record
 // ---------------------------------------------------------------------------
 
-export default function EditPatientTrigger({ patient }: { patient: SerializedPatientForEdit }) {
+export default function EditPatientTrigger({
+  patient,
+  onSuccess,
+}: {
+  patient: SerializedPatientForEdit;
+  onSuccess?: () => void;
+}) {
   const [showModal, setShowModal] = useState(false);
 
   return (
@@ -43,7 +49,11 @@ export default function EditPatientTrigger({ patient }: { patient: SerializedPat
       </button>
 
       {showModal ? (
-        <EditPatientModal patient={patient} onClose={() => setShowModal(false)} />
+        <EditPatientModal
+          patient={patient}
+          onClose={() => setShowModal(false)}
+          onSuccess={onSuccess}
+        />
       ) : null}
     </>
   );
